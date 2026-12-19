@@ -1,0 +1,169 @@
+<!DOCTYPE html><html><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Niyaz Monthly Accounts</title>
+<style>
+body{font-family:sans-serif;background:#f4f6f8;margin:0;padding:12px}
+h2{text-align:center;color:#0b6e4f}
+.cards{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.card{background:#fff;border-radius:12px;padding:14px;text-align:center;box-shadow:0 1px 4px #ccc}
+.card b{font-size:22px;display:block}
+.box{background:#fff;border-radius:12px;padding:12px;margin-top:14px}
+input,button{padding:10px;margin:4px 0;width:100%;box-sizing:border-box;border-radius:8px;border:1px solid #ccc}
+button{background:#0b6e4f;color:#fff;border:0;font-weight:bold}
+li{display:flex;justify-content:space-between;align-items:center;padding:7px 0;border-bottom:1px solid #eee;gap:6px}
+.del{background:#c0392b;width:auto;padding:3px 9px}
+.pay{background:#6c3483;width:auto;padding:5px 10px}
+.pdf{background:#2471a3;width:auto;padding:5px 10px}
+.day{font-weight:bold;color:#0b6e4f;margin-top:12px}
+canvas{border:1px dashed #999;border-radius:8px;width:100%;height:120px;touch-action:none;background:#fff}
+#report{display:none}
+@media print{
+#app{display:none!important}
+#report{display:block!important;color:#000}
+#report table{width:100%;border-collapse:collapse;margin-top:10px}
+#report td,#report th{border:1px solid #333;padding:8px;text-align:left}
+.sign{margin-top:60px;text-align:right}
+.sign img{height:60px}
+}
+</style></head><body>
+<div id="app">
+<div style="text-align:center">
+<img id="mylogo" style="width:150px;height:150px;object-fit:contain;display:none;margin:auto">
+<img id="myphoto" style="width:90px;height:90px;border-radius:50%;object-fit:cover;display:none;margin:6px auto;border:3px solid #0b6e4f">
+</div>
+<h2>📒 Niyaz Monthly Accounts</h2>
+
+
+<div class="cards">
+<div class="card">Income<b id="ti">0</b></div>
+<div class="card">Expense<b id="te">0</b></div>
+<div class="card">Savings<b id="ts">0</b></div>
+<div class="card">Creditor Due<b id="tp">0</b></div>
+</div>
+<div class="box"><h3>📄 Separate PDF Reports</h3>
+<button onclick="repMoney('inc','Income Report')" style="background:#2471a3">💰 Income PDF</button>
+<button onclick="repMoney('exp','Expense Report')" style="background:#d35400">🛒 Expense PDF</button>
+<button onclick="repSave()" style="background:#148f77">🏦 Savings PDF</button>
+</div>
+<div class="box"><h3>➕ New Entry</h3>
+<input id="dt" type="date">
+<input id="desc" placeholder="Description (e.g. Bazar / Ammu)">
+<input id="amt" type="number" placeholder="Amount">
+<button onclick="add('inc')">Add Income</button>
+<button onclick="add('exp')" style="background:#d35400">Add Expense</button>
+<button onclick="add('paw')" style="background:#6c3483">Add New Creditor</button>
+</div>
+<div class="box"><h3>💰 Income (by Date)</h3><div id="inc"></div></div>
+<div class="box"><h3>🛒 Expense (by Date)</h3><div id="exp"></div></div>
+<div class="box"><h3>🤝 Creditors</h3><ul id="paw"></ul></div>
+<div class="box"><h3>🗑️ Start Fresh</h3>
+<button onclick="resetAll()" style="background:#c0392b">Delete All Accounts & Start New</button>
+</div>
+<div class="box"><h3>✍️ My Signature</h3>
+<canvas id="pad" width="600" height="200"></canvas>
+<button onclick="saveSign()">Save Signature</button>
+<button onclick="clearSign()" style="background:#c0392b">Clear Signature</button>
+</div>
+</div>
+<div id="report"></div>
+<script>
+dt.value=new Date().toISOString().slice(0,10);
+let d=JSON.parse(localStorage.getItem('niyaz3')||'null');
+if(!d){let o=JSON.parse(localStorage.getItem('niyaz2')||'null');
+d=o?{inc:o.inc,exp:o.exp,paw:o.paw.map(x=>[x[0],x[1],[]])}:{inc:[],exp:[],paw:[]}}
+function save(){localStorage.setItem('niyaz3',JSON.stringify(d))}
+function sum(a,i){return a.reduce((s,x)=>s+x[i],0)}
+function paid(p){return p[2].reduce((s,x)=>s+x[1],0)}
+function baki(p){return p[1]-paid(p)}
+function grouped(k){
+let g={};d[k].forEach((x,i)=>{(g[x[0]]=g[x[0]]||[]).push([x,i])});
+return Object.keys(g).sort().reverse().map(day=>{
+let t=g[day].reduce((s,x)=>s+x[0][2],0);
+return `<div class="day">📅 ${day} — Total ${t}</div>`+
+g[day].map(x=>`<li><span>${x[0][1]}</span><span>${x[0][2]} <button class="del" onclick="del('${k}',${x[1]})">✕</button></span></li>`).join('')
+}).join('')||'Nothing yet'}
+function show(){
+inc.innerHTML=grouped('inc');exp.innerHTML=grouped('exp');
+paw.innerHTML=d.paw.map((x,i)=>
+`<li><span>${x[0]}<br><small>Total ${x[1]} · Paid ${paid(x)} · Due ${baki(x)}</small></span>
+<span><button class="pay" onclick="pay(${i})">Paid</button>
+<button class="pdf" onclick="repPaw(${i})">PDF</button>
+<button class="del" onclick="del('paw',${i})">✕</button></span></li>`).join('');
+ti.textContent=sum(d.inc,2);te.textContent=sum(d.exp,2);
+ts.textContent=sum(d.inc,2)-sum(d.exp,2);
+tp.textContent=d.paw.reduce((s,x)=>s+baki(x),0)}
+function add(k){let n=desc.value.trim(),a=+amt.value;
+if(!n||!a)return alert('Enter description and amount');
+if(k=='paw')d.paw.push([n,a,[]]);else d[k].push([dt.value,n,a]);
+desc.value='';amt.value='';save();show()}
+function pay(i){let a=+prompt(d.paw[i][0]+'কে কত দিলা? Balance Due '+baki(d.paw[i]));
+if(!a||a<=0)return;
+if(a>baki(d.paw[i]))return alert('Cannot pay more than the due amount');
+d.paw[i][2].push([dt.value,a]);
+d.exp.push([dt.value,'Creditors: '+d.paw[i][0],a]);
+save();show()}
+function del(k,i){if(confirm('Delete this?')){d[k].splice(i,1);save();show()}}
+function footer(){
+let s=localStorage.getItem('niyazSign');
+return `<div class="sign">${s?'<img src="'+s+'"><br>':'<br><br>'}-----------------<br><b>Niyaz</b><br>Niyaz Monthly Accounts</div>`}
+function printRep(title,body){
+let lg=localStorage.getItem('niyazLogo'),ph=localStorage.getItem('niyazPhoto');
+report.innerHTML=`<div style="text-align:center">${lg?'<img src="'+lg+'" style="width:100px">':''}${ph?'<br><img src="'+ph+'" style="width:70px;height:70px;border-radius:50%;object-fit:cover">':''}</div><h2 style="text-align:center">Niyaz Monthly Accounts</h2>
+<h3 style="text-align:center">${title}</h3>
+<p>Report Date: ${new Date().toLocaleDateString('en-GB')}</p>${body}${footer()}`;
+setTimeout(()=>window.print(),200)}
+function repMoney(k,title){
+let rows=[...d[k]].sort().map(x=>`<tr><td>${x[0]}</td><td>${x[1]}</td><td>${x[2]}</td></tr>`).join('');
+printRep(title,`<table><tr><th>Date</th><th>Description</th><th>Amount</th></tr>${rows}
+<tr><td colspan="2"><b>Grand Total</b></td><td><b>${sum(d[k],2)}</b></td></tr></table>`)}
+function repSave(){
+let days=[...new Set([...d.inc,...d.exp].map(x=>x[0]))].sort();
+let rows=days.map(day=>{
+let i=d.inc.filter(x=>x[0]==day).reduce((s,x)=>s+x[2],0);
+let e=d.exp.filter(x=>x[0]==day).reduce((s,x)=>s+x[2],0);
+return `<tr><td>${day}</td><td>${i}</td><td>${e}</td><td>${i-e}</td></tr>`}).join('');
+printRep('Savings Report',`<table><tr><th>Date</th><th>Income</th><th>Expense</th><th>Savings</th></tr>${rows}
+<tr><td><b>Grand Total</b></td><td><b>${sum(d.inc,2)}</b></td><td><b>${sum(d.exp,2)}</b></td><td><b>${sum(d.inc,2)-sum(d.exp,2)}</b></td></tr></table>`)}
+function repPaw(i){let p=d.paw[i];
+let rows=p[2].map(x=>`<tr><td>${x[0]}</td><td>${x[1]}</td></tr>`).join('')||
+'<tr><td colspan="2">No payment yet</td></tr>';
+printRep('Creditorsের হিসাব: '+p[0],
+`<p>Total Payable: <b>${p[1]}</b> Amount</p>
+<table><tr><th>Payment Date</th><th>Amount</th></tr>${rows}
+<tr><td><b>Total Paid</b></td><td><b>${paid(p)}</b></td></tr>
+<tr><td><b>Balance Due</b></td><td><b>${baki(p)}</b></td></tr></table>`)}
+let c=pad,x=c.getContext('2d'),draw=false;
+x.lineWidth=3;x.lineCap='round';
+let old=localStorage.getItem('niyazSign');
+if(old){let im=new Image();im.onload=()=>x.drawImage(im,0,0);im.src=old}
+function pos(e){let r=c.getBoundingClientRect();
+return[(e.clientX-r.left)*c.width/r.width,(e.clientY-r.top)*c.height/r.height]}
+c.onpointerdown=e=>{draw=true;let p=pos(e);x.beginPath();x.moveTo(p[0],p[1])};
+c.onpointermove=e=>{if(!draw)return;let p=pos(e);x.lineTo(p[0],p[1]);x.stroke()};
+c.onpointerup=()=>draw=false;
+function saveSign(){localStorage.setItem('niyazSign',c.toDataURL());alert('Signature saved ✅')}
+function clearSign(){x.clearRect(0,0,c.width,c.height);localStorage.removeItem('niyazSign')}
+function setImg(key,input,id){
+let f=input.files[0];if(!f)return;
+let im=new Image();im.onload=()=>{
+let c=document.createElement('canvas');
+let sc=Math.min(1,400/Math.max(im.width,im.height));
+c.width=im.width*sc;c.height=im.height*sc;
+c.getContext('2d').drawImage(im,0,0,c.width,c.height);
+let url=c.toDataURL('image/jpeg',0.85);
+localStorage.setItem(key,url);showImgs()};
+im.src=URL.createObjectURL(f)}
+function showImgs(){
+let l=localStorage.getItem('niyazLogo'),p=localStorage.getItem('niyazPhoto');
+if(l){mylogo.src=l;mylogo.style.display='block'}
+if(p){myphoto.src=p;myphoto.style.display='block'}}
+showImgs();
+let _ph=localStorage.getItem('niyazPhoto');
+if(_ph){localStorage.setItem('niyazLogo',_ph);localStorage.removeItem('niyazPhoto')}
+showImgs();myphoto.style.display='none';
+function resetAll(){
+if(!confirm('Sob hisab muche jabe. Sure?'))return;
+if(!confirm('Ekdom sure? Logo ar sign thakbe, hisab thakbe na.'))return;
+d={inc:[],exp:[],paw:[]};save();show();alert('Notun kore shuru hoilo ✅')}
+save();show();
+</script></body></html>

@@ -1,0 +1,72 @@
+<!DOCTYPE html>
+<html lang="bn"><head><meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>NMR মাসিক হিসাব</title>
+<style>
+body{font-family:sans-serif;background:#f4f6f8;margin:0;padding:16px;color:#222}
+.box{max-width:520px;margin:auto;background:#fff;padding:18px;border-radius:14px;box-shadow:0 2px 10px #0002}
+h2{text-align:center;color:#1565c0}input,select,button{width:100%;padding:12px;margin:6px 0;border:1px solid #ccc;border-radius:8px;box-sizing:border-box;font-size:16px}
+button{background:#1565c0;color:#fff;border:0;font-weight:bold}.green{background:#2e7d32}.red{background:#c62828}.gray{background:#666}
+.row{display:flex;gap:8px}.card{flex:1;text-align:center;padding:10px;border-radius:10px;background:#e3f2fd}
+.item{display:flex;justify-content:space-between;border-bottom:1px solid #eee;padding:10px 0}
+.del{width:auto;padding:4px 10px;background:#c62828}.hide{display:none}
+</style></head><body>
+<div class="box">
+<h2>NMR মাসিক হিসাব</h2>
+<div id="authBox">
+<input id="email" type="email" placeholder="ইমেইল">
+<input id="pass" type="password" placeholder="পাসওয়ার্ড (কমপক্ষে ৬ অক্ষর)">
+<button onclick="login()">লগইন</button>
+<button class="green" onclick="register()">নতুন অ্যাকাউন্ট খুলুন</button>
+<p id="msg"></p>
+</div>
+<div id="appBox" class="hide">
+<p id="who"></p>
+<input id="month" type="month" onchange="render()">
+<div class="row">
+<div class="card">আয়<br><b id="inc">0</b></div>
+<div class="card">খরচ<br><b id="exp">0</b></div>
+<div class="card">বাকি<br><b id="bal">0</b></div>
+</div>
+<select id="type"><option value="expense">খরচ</option><option value="income">আয়</option></select>
+<input id="amount" type="number" placeholder="টাকার পরিমাণ">
+<input id="note" placeholder="কিসের হিসাব? যেমন: বাজার">
+<input id="date" type="date">
+<button class="green" onclick="addEntry()">হিসাব যোগ করুন</button>
+<div id="list"></div>
+<button class="gray" onclick="auth.signOut()">লগআউট</button>
+</div></div>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+<script>
+firebase.initializeApp({apiKey:"AIzaSyC2vVeAiwj8DzdAB7dzAK87Y-a6-x0XIdA",authDomain:"monthly-account-47342.firebaseapp.com",projectId:"monthly-account-47342",storageBucket:"monthly-account-47342.firebasestorage.app",messagingSenderId:"970361377169",appId:"1:970361377169:web:3810d165298a94f5ed4a30"});
+const auth=firebase.auth(),db=firebase.firestore();let uid=null,entries=[];
+const $=id=>document.getElementById(id);
+function show(e){$("msg").textContent=e.message}
+function login(){auth.signInWithEmailAndPassword($("email").value,$("pass").value).catch(show)}
+function register(){auth.createUserWithEmailAndPassword($("email").value,$("pass").value).catch(show)}
+auth.onAuthStateChanged(u=>{
+ $("authBox").classList.toggle("hide",!!u);$("appBox").classList.toggle("hide",!u);
+ if(!u)return;uid=u.uid;$("who").textContent=u.email;
+ $("month").value=new Date().toISOString().slice(0,7);
+ $("date").value=new Date().toISOString().slice(0,10);
+ db.collection("users").doc(uid).collection("entries").orderBy("date","desc")
+ .onSnapshot(s=>{entries=s.docs.map(d=>({id:d.id,...d.data()}));render()});
+});
+function addEntry(){
+ const amount=Number($("amount").value);if(!amount||!$("date").value)return alert("পরিমাণ আর তারিখ দাও");
+ db.collection("users").doc(uid).collection("entries").add({type:$("type").value,amount,note:$("note").value||"হিসাব",date:$("date").value});
+ $("amount").value="";$("note").value="";
+}
+function del(id){if(confirm("মুছে ফেলবা?"))db.collection("users").doc(uid).collection("entries").doc(id).delete()}
+function render(){
+ let i=0,e=0,html="";
+ entries.filter(x=>x.date.startsWith($("month").value)).forEach(x=>{
+  x.type=="income"?i+=x.amount:e+=x.amount;
+  html+=`<div class="item"><span>${x.date}<br>${x.note}</span><span style="color:${x.type=="income"?"green":"red"}">${x.type=="income"?"+":"-"}${x.amount} টাকা <button class="del" onclick="del('${x.id}')">✕</button></span></div>`;
+ });
+ $("inc").textContent=i;$("exp").textContent=e;$("bal").textContent=i-e;
+ $("list").innerHTML=html||"<p>এই মাসে হিসাব নাই</p>";
+}
+</script></body></html>

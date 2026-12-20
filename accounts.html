@@ -25,15 +25,21 @@ canvas{border:1px dashed #999;border-radius:8px;width:100%;height:120px;touch-ac
 .sign{margin-top:60px;text-align:right}
 .sign img{height:60px}
 }
-</style></head><body>
+</style>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+</head><body>
 <div id="app">
 <div style="text-align:center">
-<img id="mylogo" style="width:150px;height:150px;object-fit:contain;display:none;margin:auto">
-<img id="myphoto" style="width:90px;height:90px;border-radius:50%;object-fit:cover;display:none;margin:6px auto;border:3px solid #0b6e4f">
+<img src="logo.png" style="width:170px;max-width:80%;object-fit:contain;margin:auto" onerror="this.style.display='none'">
 </div>
 <h2>📒 Niyaz Monthly Accounts</h2>
-
-
+<div class="box" style="text-align:center">
+<div id="userInfo">লগইন করা নাই। হিসাব শুধু এই মোবাইলে আছে।</div>
+<button id="loginBtn" onclick="login()" style="background:#db4437">🔐 Gmail দিয়া লগইন করো</button>
+<button id="logoutBtn" onclick="logout()" style="background:#555;display:none">Logout</button>
+</div>
 <div class="cards">
 <div class="card">Income<b id="ti">0</b></div>
 <div class="card">Expense<b id="te">0</b></div>
@@ -67,11 +73,49 @@ canvas{border:1px dashed #999;border-radius:8px;width:100%;height:120px;touch-ac
 </div>
 <div id="report"></div>
 <script>
+const firebaseConfig={
+apiKey:"AIzaSyC2vVeAiwj8DzdAB7dzAK87Y-a6-x0XIdA",
+authDomain:"monthly-account-47342.firebaseapp.com",
+projectId:"monthly-account-47342",
+storageBucket:"monthly-account-47342.firebasestorage.app",
+messagingSenderId:"970361377169",
+appId:"1:970361377169:web:3810d165298a94f5ed4a30"
+};
+firebase.initializeApp(firebaseConfig);
+const auth=firebase.auth(),db=firebase.firestore();
+let user=null;
+function login(){
+auth.signInWithPopup(new firebase.auth.GoogleAuthProvider())
+.catch(e=>alert('Login hoilo na: '+e.message));
+}
+function logout(){auth.signOut()}
+auth.onAuthStateChanged(async u=>{
+user=u;
+if(u){
+userInfo.textContent='✅ লগইন: '+u.email+' (হিসাব অনলাইনে সেভ হইতাছে)';
+loginBtn.style.display='none';logoutBtn.style.display='block';
+try{
+let doc=await db.collection('users').doc(u.uid).get();
+if(doc.exists&&doc.data().data){
+d=doc.data().data;
+localStorage.setItem('niyaz3',JSON.stringify(d));
+if(doc.data().sign)localStorage.setItem('niyazSign',doc.data().sign);
+show();loadSign();
+alert('অনলাইন থাইকা হিসাব আইসা পড়ছে ✅');
+}else{save();alert('এই মোবাইলের হিসাব অনলাইনে উইঠা গেছে ✅')}
+}catch(e){alert('Sync error: '+e.message)}
+}else{
+userInfo.textContent='লগইন করা নাই। হিসাব শুধু এই মোবাইলে আছে।';
+loginBtn.style.display='block';logoutBtn.style.display='none';
+}});
 dt.value=new Date().toISOString().slice(0,10);
 let d=JSON.parse(localStorage.getItem('niyaz3')||'null');
 if(!d){let o=JSON.parse(localStorage.getItem('niyaz2')||'null');
 d=o?{inc:o.inc,exp:o.exp,paw:o.paw.map(x=>[x[0],x[1],[]])}:{inc:[],exp:[],paw:[]}}
-function save(){localStorage.setItem('niyaz3',JSON.stringify(d))}
+function save(){
+localStorage.setItem('niyaz3',JSON.stringify(d));
+if(user)db.collection('users').doc(user.uid).set({data:d,sign:localStorage.getItem('niyazSign')||''},{merge:true});
+}
 function sum(a,i){return a.reduce((s,x)=>s+x[i],0)}
 function paid(p){return p[2].reduce((s,x)=>s+x[1],0)}
 function baki(p){return p[1]-paid(p)}
@@ -107,8 +151,7 @@ function footer(){
 let s=localStorage.getItem('niyazSign');
 return `<div class="sign">${s?'<img src="'+s+'"><br>':'<br><br>'}-----------------<br><b>Niyaz</b><br>Niyaz Monthly Accounts</div>`}
 function printRep(title,body){
-let lg=localStorage.getItem('niyazLogo'),ph=localStorage.getItem('niyazPhoto');
-report.innerHTML=`<div style="text-align:center">${lg?'<img src="'+lg+'" style="width:100px">':''}${ph?'<br><img src="'+ph+'" style="width:70px;height:70px;border-radius:50%;object-fit:cover">':''}</div><h2 style="text-align:center">Niyaz Monthly Accounts</h2>
+report.innerHTML=`<div style="text-align:center"><img src="logo.png" style="width:120px" onerror="this.style.display='none'"></div><h2 style="text-align:center">Niyaz Monthly Accounts</h2>
 <h3 style="text-align:center">${title}</h3>
 <p>Report Date: ${new Date().toLocaleDateString('en-GB')}</p>${body}${footer()}`;
 setTimeout(()=>window.print(),200)}
@@ -134,36 +177,21 @@ printRep('Creditorsের হিসাব: '+p[0],
 <tr><td><b>Balance Due</b></td><td><b>${baki(p)}</b></td></tr></table>`)}
 let c=pad,x=c.getContext('2d'),draw=false;
 x.lineWidth=3;x.lineCap='round';
+function loadSign(){
 let old=localStorage.getItem('niyazSign');
-if(old){let im=new Image();im.onload=()=>x.drawImage(im,0,0);im.src=old}
+if(old){let im=new Image();im.onload=()=>{x.clearRect(0,0,c.width,c.height);x.drawImage(im,0,0)};im.src=old}
+}
+loadSign();
 function pos(e){let r=c.getBoundingClientRect();
 return[(e.clientX-r.left)*c.width/r.width,(e.clientY-r.top)*c.height/r.height]}
 c.onpointerdown=e=>{draw=true;let p=pos(e);x.beginPath();x.moveTo(p[0],p[1])};
 c.onpointermove=e=>{if(!draw)return;let p=pos(e);x.lineTo(p[0],p[1]);x.stroke()};
 c.onpointerup=()=>draw=false;
-function saveSign(){localStorage.setItem('niyazSign',c.toDataURL());alert('Signature saved ✅')}
-function clearSign(){x.clearRect(0,0,c.width,c.height);localStorage.removeItem('niyazSign')}
-function setImg(key,input,id){
-let f=input.files[0];if(!f)return;
-let im=new Image();im.onload=()=>{
-let c=document.createElement('canvas');
-let sc=Math.min(1,400/Math.max(im.width,im.height));
-c.width=im.width*sc;c.height=im.height*sc;
-c.getContext('2d').drawImage(im,0,0,c.width,c.height);
-let url=c.toDataURL('image/jpeg',0.85);
-localStorage.setItem(key,url);showImgs()};
-im.src=URL.createObjectURL(f)}
-function showImgs(){
-let l=localStorage.getItem('niyazLogo'),p=localStorage.getItem('niyazPhoto');
-if(l){mylogo.src=l;mylogo.style.display='block'}
-if(p){myphoto.src=p;myphoto.style.display='block'}}
-showImgs();
-let _ph=localStorage.getItem('niyazPhoto');
-if(_ph){localStorage.setItem('niyazLogo',_ph);localStorage.removeItem('niyazPhoto')}
-showImgs();myphoto.style.display='none';
+function saveSign(){localStorage.setItem('niyazSign',c.toDataURL());save();alert('Signature saved ✅')}
+function clearSign(){x.clearRect(0,0,c.width,c.height);localStorage.removeItem('niyazSign');save()}
 function resetAll(){
 if(!confirm('Sob hisab muche jabe. Sure?'))return;
 if(!confirm('Ekdom sure? Logo ar sign thakbe, hisab thakbe na.'))return;
 d={inc:[],exp:[],paw:[]};save();show();alert('Notun kore shuru hoilo ✅')}
-save();show();
+show();
 </script></body></html>

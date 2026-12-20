@@ -1,0 +1,9 @@
+{
+"name":"Monthly Accounts",
+"short_name":"Monthly Accounts",
+"start_url":"accounts.html",
+"display":"standalone",
+"background_color":"#f4f6f8",
+"theme_color":"#0b6e4f",
+"icons":[{"src":"IMG-20261221-WA1490.jpg","sizes":"512x512","type":"image/jpeg"}]
+}

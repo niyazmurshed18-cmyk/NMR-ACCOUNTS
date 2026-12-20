@@ -1,6 +1,8 @@
 <!DOCTYPE html><html><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Niyaz Monthly Accounts</title>
+<title>Monthly Accounts</title>
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#0b6e4f">
 <style>
 body{font-family:sans-serif;background:#f4f6f8;margin:0;padding:12px}
 h2{text-align:center;color:#0b6e4f}
@@ -34,7 +36,7 @@ canvas{border:1px dashed #999;border-radius:8px;width:100%;height:120px;touch-ac
 <div style="text-align:center">
 <img src="IMG-20261221-WA1490.jpg" style="width:170px;max-width:80%;object-fit:contain;margin:auto" onerror="this.style.display='none'">
 </div>
-<h2>📒 Niyaz Monthly Accounts</h2>
+<h2>📒 Monthly Accounts</h2>
 <div class="box" style="text-align:center">
 <div id="userInfo">লগইন করা নাই। হিসাব শুধু এই মোবাইলে আছে।</div>
 <button id="loginBtn" onclick="login()" style="background:#db4437">🔐 Gmail দিয়া লগইন করো</button>
@@ -73,6 +75,7 @@ canvas{border:1px dashed #999;border-radius:8px;width:100%;height:120px;touch-ac
 </div>
 <div id="report"></div>
 <script>
+if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js');
 const firebaseConfig={
 apiKey:"AIzaSyC2vVeAiwj8DzdAB7dzAK87Y-a6-x0XIdA",
 authDomain:"monthly-account-47342.firebaseapp.com",
@@ -114,7 +117,7 @@ if(!d){let o=JSON.parse(localStorage.getItem('niyaz2')||'null');
 d=o?{inc:o.inc,exp:o.exp,paw:o.paw.map(x=>[x[0],x[1],[]])}:{inc:[],exp:[],paw:[]}}
 function save(){
 localStorage.setItem('niyaz3',JSON.stringify(d));
-if(user)db.collection('users').doc(user.uid).set({data:d,sign:localStorage.getItem('niyazSign')||''});
+if(user)db.collection('users').doc(user.uid).set({data:d,[STRIPPED]
 }
 function sum(a,i){return a.reduce((s,x)=>s+x[i],0)}
 function paid(p){return p[2].reduce((s,x)=>s+x[1],0)}
@@ -149,9 +152,9 @@ save();show()}
 function del(k,i){if(confirm('Delete this?')){d[k].splice(i,1);save();show()}}
 function footer(){
 let s=localStorage.getItem('niyazSign');
-return `<div class="sign">${s?'<img src="'+s+'"><br>':'<br><br>'}-----------------<br><b>Niyaz</b><br>Niyaz Monthly Accounts</div>`}
+return `<div class="sign">${s?'<img src="'+s+'"><br>':'<br><br>'}-----------------<br><b>Monthly Accounts</b></div>`}
 function printRep(title,body){
-report.innerHTML=`<div style="text-align:center"><img src="IMG-20261221-WA1490.jpg" style="width:120px" onerror="this.style.display='none'"></div><h2 style="text-align:center">Niyaz Monthly Accounts</h2>
+report.innerHTML=`<div style="text-align:center"><img src="IMG-20261221-WA1490.jpg" style="width:120px" onerror="this.style.display='none'"></div><h2 style="text-align:center">Monthly Accounts</h2>
 <h3 style="text-align:center">${title}</h3>
 <p>Report Date: ${new Date().toLocaleDateString('en-GB')}</p>${body}${footer()}`;
 setTimeout(()=>window.print(),200)}

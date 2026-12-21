@@ -141,3 +141,54 @@ c.onpointermove=function(e){if(!draw)return;var p=pos(e);ctx.lineTo(p[0],p[1]);c
 c.onpointerup=function(){draw=false};
 $('saveSignBtn').onclick=function(){localStorage.setItem('niyazSign',c.toDataURL());save();alert('Signature saved ✅')};
 $('clearSignBtn').onclick=function(){ctx.clearRect(0,0,c.width,c.height);localStorage.removeItem('niyazSign');save
+$('resetBtn').onclick=function(){
+if(!confirm('Sob hisab muche jabe. Sure?'))return;
+d={inc:[],exp:[],paw:[]};save();show();alert('Notun kore shuru hoilo ✅')};
+$('loginBtn').onclick=function(){alert('একটু অপেক্ষা করো, লোড হইতেছে')};
+show();
+window.__setData=function(nd,sign){d=nd;d.paw=d.paw.map(function(p){return [p[0],p[1],p[2]||[]]});
+localStorage.setItem('niyaz3',JSON.stringify(d));
+if(sign)localStorage.setItem('niyazSign',sign);show();loadSign()};
+window.__getData=function(){return d};
+</script>
+<script type="module">
+import {initializeApp} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+import {getAuth,GoogleAuthProvider,signInWithRedirect,getRedirectResult,signOut,onAuthStateChanged} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
+import {getFirestore,doc,getDoc,setDoc} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+const app=initializeApp({
+apiKey:"AIzaSyC2vVeAiwj8DzdAB7dzAK87Y-a6-x0XIdA",
+authDomain:"monthly-account-47342.firebaseapp.com",
+projectId:"monthly-account-47342",
+storageBucket:"monthly-account-47342.firebasestorage.app",
+messagingSenderId:"970361377169",
+appId:"1:970361377169:web:3810d165298a94f5ed4a30"});
+const auth=getAuth(app),db=getFirestore(app);
+let user=null;
+const $=id=>document.getElementById(id);
+$('loginBtn').onclick=()=>{
+$('userInfo').textContent='Gmail-এর পেজে নিতেছে...';
+signInWithRedirect(auth,new GoogleAuthProvider())
+.catch(e=>alert('Login hoilo na: '+e.code+' '+e.message))};
+$('logoutBtn').onclick=()=>signOut(auth);
+getRedirectResult(auth).catch(e=>alert('Login hoilo na: '+e.code+' '+e.message));
+window.cloudSave=()=>{
+if(!user)return;
+setDoc(doc(db,'users',user.uid),{data:window.__getData(),sign:localStorage.getItem('niyazSign')},{merge:true})
+.catch(e=>alert('Sync error: '+e.message))};
+onAuthStateChanged(auth,async u=>{
+user=u;
+if(u){
+$('userInfo').textContent='✅ লগইন: '+u.email;
+$('loginBtn').style.display='none';$('logoutBtn').style.display='block';
+try{
+let snap=await getDoc(doc(db,'users',u.uid));
+if(snap.exists()&&snap.data().data){
+window.__setData(snap.data().data,snap.data().sign);
+alert('অনলাইন থাইকা হিসাব আইসা পড়ছে ✅');
+}else{window.cloudSave();alert('এই মোবাইলের হিসাব অনলাইনে উইঠা গেছে ✅')}
+}catch(e){alert('Sync error: '+e.message)}
+}else{
+$('userInfo').textContent='লগইন করা নাই। হিসাব শুধু এই মোবাইলে আছে।';
+$('loginBtn').style.display='block';$('logoutBtn').style.display='none';
+}});
+</script></body></html>

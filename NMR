@@ -1,0 +1,194 @@
+<!DOCTYPE html><html><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Monthly Accounts</title>
+<style>
+body{font-family:sans-serif;background:#f4f6f8;margin:0;padding:12px}
+h2{text-align:center;color:#0b6e4f}
+.cards{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.card{background:#fff;border-radius:12px;padding:14px;text-align:center;box-shadow:0 1px 4px #ccc}
+.card b{font-size:22px;display:block}
+.box{background:#fff;border-radius:12px;padding:12px;margin-top:14px}
+input,button{padding:12px;margin:4px 0;width:100%;box-sizing:border-box;border-radius:8px;border:1px solid #ccc;font-size:16px}
+button{background:#0b6e4f;color:#fff;border:0;font-weight:bold}
+li{display:flex;justify-content:space-between;align-items:center;padding:7px 0;border-bottom:1px solid #eee;gap:6px}
+.del{background:#c0392b;width:auto;padding:3px 9px}
+.pay{background:#6c3483;width:auto;padding:5px 10px}
+.pdf{background:#2471a3;width:auto;padding:5px 10px}
+.day{font-weight:bold;color:#0b6e4f;margin-top:12px}
+canvas{border:1px dashed #999;border-radius:8px;width:100%;height:120px;touch-action:none;background:#fff}
+#report{display:none}
+@media print{#app{display:none!important}#report{display:block!important}
+#report table{width:100%;border-collapse:collapse}
+#report td,#report th{border:1px solid #333;padding:8px;text-align:left}
+.sign{margin-top:60px;text-align:right}.sign img{height:60px}}
+</style></head><body>
+<div id="app">
+<div style="text-align:center"><img src="IMG-20261221-WA1490.jpg" style="width:170px;max-width:80%" onerror="this.style.display='none'"></div>
+<h2>📒 Monthly Accounts</h2>
+<div class="box" style="text-align:center">
+<div id="userInfo">লগইন করা নাই। হিসাব শুধু এই মোবাইলে আছে।</div>
+<button id="loginBtn" style="background:#db4437">🔐 Gmail দিয়া লগইন করো</button>
+<button id="logoutBtn" style="background:#555;display:none">Logout</button>
+</div>
+<div class="cards">
+<div class="card">Income<b id="ti">0</b></div>
+<div class="card">Expense<b id="te">0</b></div>
+<div class="card">Savings<b id="ts">0</b></div>
+<div class="card">Creditor Due<b id="tp">0</b></div>
+</div>
+<div class="box"><h3>📄 Separate PDF Reports</h3>
+<button id="pdfInc" style="background:#2471a3">💰 Income PDF</button>
+<button id="pdfExp" style="background:#d35400">🛒 Expense PDF</button>
+<button id="pdfSav" style="background:#148f77">🏦 Savings PDF</button>
+</div>
+<div class="box"><h3>➕ New Entry</h3>
+<input id="dt" type="date">
+<input id="desc" placeholder="Description (e.g. Bazar / Ammu)">
+<input id="amt" type="number" placeholder="Amount">
+<button id="addInc">Add Income</button>
+<button id="addExp" style="background:#d35400">Add Expense</button>
+<button id="addPaw" style="background:#6c3483">Add New Creditor</button>
+</div>
+<div class="box"><h3>💰 Income (by Date)</h3><div id="incList"></div></div>
+<div class="box"><h3>🛒 Expense (by Date)</h3><div id="expList"></div></div>
+<div class="box"><h3>🤝 Creditors</h3><ul id="pawList"></ul></div>
+<div class="box"><h3>🗑️ Start Fresh</h3>
+<button id="resetBtn" style="background:#c0392b">Delete All Accounts & Start New</button></div>
+<div class="box"><h3>✍️ My Signature</h3>
+<canvas id="pad" width="600" height="200"></canvas>
+<button id="saveSignBtn">Save Signature</button>
+<button id="clearSignBtn" style="background:#c0392b">Clear Signature</button>
+</div></div>
+<div id="report"></div>
+<script>
+var $=function(id){return document.getElementById(id)};
+$('dt').value=new Date().toISOString().slice(0,10);
+var d;
+try{d=JSON.parse(localStorage.getItem('niyaz3')||'null')}catch(e){d=null}
+if(!d||!d.inc)d={inc:[],exp:[],paw:[]};
+d.paw=d.paw.map(function(p){return [p[0],p[1],p[2]||[]]});
+window.cloudSave=null;
+function save(){localStorage.setItem('niyaz3',JSON.stringify(d));if(window.cloudSave)window.cloudSave()}
+function sum(a){return a.reduce(function(s,x){return s+ (+x[2]||0)},0)}
+function paid(p){return (p[2]||[]).reduce(function(s,x){return s+ (+x[1]||0)},0)}
+function baki(p){return p[1]-paid(p)}
+function grouped(k){
+var g={};d[k].forEach(function(x,i){(g[x[0]]=g[x[0]]||[]).push([x,i])});
+var out=Object.keys(g).sort().reverse().map(function(day){
+var t=g[day].reduce(function(s,x){return s+ (+x[0][2]||0)},0);
+return '<div class="day">📅 '+day+' — Total '+t+'</div>'+g[day].map(function(x){
+return '<li><span>'+x[0][1]+'</span><span>'+x[0][2]+' <button class="del" data-del="'+k+':'+x[1]+'">✕</button></span></li>'}).join('')
+}).join('');
+return out||'Nothing yet'}
+function show(){
+$('incList').innerHTML=grouped('inc');
+$('expList').innerHTML=grouped('exp');
+$('pawList').innerHTML=d.paw.map(function(x,i){
+return '<li><span>'+x[0]+'<br><small>Total '+x[1]+' · Paid '+paid(x)+' · Due '+baki(x)+'</small></span><span><button class="pay" data-pay="'+i+'">Paid</button> <button class="pdf" data-pdf="'+i+'">PDF</button> <button class="del" data-del="paw:'+i+'">✕</button></span></li>'}).join('');
+$('ti').textContent=sum(d.inc);$('te').textContent=sum(d.exp);
+$('ts').textContent=sum(d.inc)-sum(d.exp);
+$('tp').textContent=d.paw.reduce(function(s,x){return s+baki(x)},0);
+document.querySelectorAll('[data-del]').forEach(function(b){b.onclick=function(){
+var p=b.getAttribute('data-del').split(':');
+if(confirm('Delete this?')){d[p[0]].splice(+p[1],1);save();show()}}});
+document.querySelectorAll('[data-pay]').forEach(function(b){b.onclick=function(){pay(+b.getAttribute('data-pay'))}});
+document.querySelectorAll('[data-pdf]').forEach(function(b){b.onclick=function(){repPaw(+b.getAttribute('data-pdf'))}});
+}
+function add(k){
+var n=$('desc').value.trim(),a=+$('amt').value;
+if(!n||!a){alert('Enter description and amount');return}
+if(k=='paw')d.paw.push([n,a,[]]);else d[k].push([$('dt').value,n,a]);
+$('desc').value='';$('amt').value='';save();show();alert('যোগ হইছে ✅')}
+function pay(i){
+var a=+prompt(d.paw[i][0]+'কে কত দিলা? Balance Due '+baki(d.paw[i]));
+if(!a||a<=0)return;
+if(a>baki(d.paw[i])){alert('Cannot pay more than the due amount');return}
+d.paw[i][2].push([$('dt').value,a]);
+d.exp.push([$('dt').value,'Creditors: '+d.paw[i][0],a]);
+save();show()}
+$('addInc').onclick=function(){add('inc')};
+$('addExp').onclick=function(){add('exp')};
+$('addPaw').onclick=function(){add('paw')};
+function footer(){var s=localStorage.getItem('niyazSign');
+return '<div class="sign">'+(s?'<img src="'+s+'"><br>':'<br><br>')+'-----------------<br><b>Monthly Accounts</b></div>'}
+function printRep(title,body){
+$('report').innerHTML='<h2 style="text-align:center">Monthly Accounts</h2><h3 style="text-align:center">'+title+'</h3><p>Report Date: '+new Date().toLocaleDateString('en-GB')+'</p>'+body+footer();
+setTimeout(function(){window.print()},200)}
+function repMoney(k,title){
+var rows=d[k].slice().sort().map(function(x){return '<tr><td>'+x[0]+'</td><td>'+x[1]+'</td><td>'+x[2]+'</td></tr>'}).join('');
+printRep(title,'<table><tr><th>Date</th><th>Description</th><th>Amount</th></tr>'+rows+'<tr><td colspan="2"><b>Grand Total</b></td><td><b>'+sum(d[k])+'</b></td></tr></table>')}
+$('pdfInc').onclick=function(){repMoney('inc','Income Report')};
+$('pdfExp').onclick=function(){repMoney('exp','Expense Report')};
+$('pdfSav').onclick=function(){
+var days={};d.inc.concat(d.exp).forEach(function(x){days[x[0]]=1});
+var rows=Object.keys(days).sort().map(function(day){
+var i=d.inc.filter(function(x){return x[0]==day}).reduce(function(s,x){return s+x[2]},0);
+var e=d.exp.filter(function(x){return x[0]==day}).reduce(function(s,x){return s+x[2]},0);
+return '<tr><td>'+day+'</td><td>'+i+'</td><td>'+e+'</td><td>'+(i-e)+'</td></tr>'}).join('');
+printRep('Savings Report','<table><tr><th>Date</th><th>Income</th><th>Expense</th><th>Savings</th></tr>'+rows+'<tr><td><b>Grand Total</b></td><td><b>'+sum(d.inc)+'</b></td><td><b>'+sum(d.exp)+'</b></td><td><b>'+(sum(d.inc)-sum(d.exp))+'</b></td></tr></table>')};
+function repPaw(i){var p=d.paw[i];
+var rows=p[2].map(function(x){return '<tr><td>'+x[0]+'</td><td>'+x[1]+'</td></tr>'}).join('')||'<tr><td colspan="2">No payment yet</td></tr>';
+printRep('Creditorsের হিসাব: '+p[0],'<p>Total Payable: <b>'+p[1]+'</b></p><table><tr><th>Payment Date</th><th>Amount</th></tr>'+rows+'<tr><td><b>Total Paid</b></td><td><b>'+paid(p)+'</b></td></tr><tr><td><b>Balance Due</b></td><td><b>'+baki(p)+'</b></td></tr></table>')}
+var c=$('pad'),ctx=c.getContext('2d'),draw=false;
+ctx.lineWidth=3;ctx.lineCap='round';
+function loadSign(){var old=localStorage.getItem('niyazSign');
+if(old){var im=new Image();im.onload=function(){ctx.clearRect(0,0,c.width,c.height);ctx.drawImage(im,0,0)};im.src=old}}
+loadSign();
+function pos(e){var r=c.getBoundingClientRect();
+return [(e.clientX-r.left)*c.width/r.width,(e.clientY-r.top)*c.height/r.height]}
+c.onpointerdown=function(e){draw=true;var p=pos(e);ctx.beginPath();ctx.moveTo(p[0],p[1])};
+c.onpointermove=function(e){if(!draw)return;var p=pos(e);ctx.lineTo(p[0],p[1]);ctx.stroke()};
+c.onpointerup=function(){draw=false};
+$('saveSignBtn').onclick=function(){localStorage.setItem('niyazSign',c.toDataURL());save();alert('Signature saved ✅')};
+$('clearSignBtn').onclick=function(){ctx.clearRect(0,0,c.width,c.height);localStorage.removeItem('niyazSign');save()};
+$('resetBtn').onclick=function(){
+if(!confirm('Sob hisab muche jabe. Sure?'))return;
+d={inc:[],exp:[],paw:[]};save();show();alert('Notun kore shuru hoilo ✅')};
+$('loginBtn').onclick=function(){alert('একটু অপেক্ষা করো, লোড হইতেছে')};
+show();
+window.__setData=function(nd,sign){d=nd;d.paw=d.paw.map(function(p){return [p[0],p[1],p[2]||[]]});
+localStorage.setItem('niyaz3',JSON.stringify(d));
+if(sign)localStorage.setItem('niyazSign',sign);show();loadSign()};
+window.__getData=function(){return d};
+</script>
+<script type="module">
+import {initializeApp} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+import {getAuth,GoogleAuthProvider,signInWithRedirect,getRedirectResult,signOut,onAuthStateChanged} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
+import {getFirestore,doc,getDoc,setDoc} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+const app=initializeApp({
+apiKey:"AIzaSyC2vVeAiwj8DzdAB7dzAK87Y-a6-x0XIdA",
+authDomain:"monthly-account-47342.firebaseapp.com",
+projectId:"monthly-account-47342",
+storageBucket:"monthly-account-47342.firebasestorage.app",
+messagingSenderId:"970361377169",
+appId:"1:970361377169:web:3810d165298a94f5ed4a30"});
+const auth=getAuth(app),db=getFirestore(app);
+let user=null;
+const $=id=>document.getElementById(id);
+$('loginBtn').onclick=()=>{
+$('userInfo').textContent='Gmail-এর পেজে নিতেছে...';
+signInWithRedirect(auth,new GoogleAuthProvider())
+.catch(e=>alert('Login hoilo na: '+e.code+' '+e.message))};
+$('logoutBtn').onclick=()=>signOut(auth);
+getRedirectResult(auth).catch(e=>alert('Login hoilo na: '+e.code+' '+e.message));
+window.cloudSave=()=>{
+if(!user)return;
+setDoc(doc(db,'users',user.uid),{data:window.__getData(),sign:localStorage.getItem('niyazSign')},{merge:true})
+.catch(e=>alert('Sync error: '+e.message))};
+onAuthStateChanged(auth,async u=>{
+user=u;
+if(u){
+$('userInfo').textContent='✅ লগইন: '+u.email;
+$('loginBtn').style.display='none';$('logoutBtn').style.display='block';
+try{
+let snap=await getDoc(doc(db,'users',u.uid));
+if(snap.exists()&&snap.data().data){
+window.__setData(snap.data().data,snap.data().sign);
+alert('অনলাইন থাইকা হিসাব আইসা পড়ছে ✅');
+}else{window.cloudSave();alert('এই মোবাইলের হিসাব অনলাইনে উইঠা গেছে ✅')}
+}catch(e){alert('Sync error: '+e.message)}
+}else{
+$('userInfo').textContent='লগইন করা নাই। হিসাব শুধু এই মোবাইলে আছে।';
+$('loginBtn').style.display='block';$('logoutBtn').style.display='none';
+}});
+</script></body></html>
